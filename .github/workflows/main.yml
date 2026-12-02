@@ -1,15 +1,15 @@
-{
-	"geode": "6.0.0",
-	"gd": {
-		"win": "2.2091",
-		"android32": "2.2091",
-		"android64": "2.2091",
-		"mac": "2.2091",
-		"ios": "2.2091"
-	},
-	"id": "user.autodeco",
-	"name": "Auto Deco",
-	"version": "v1.0.0",
-	"developer": "user",
-	"description": "Auto deco di editor: pilih objek, tekan Deco, pilih target, kategori, tema, lalu Apply."
-}
+cmake_minimum_required(VERSION 3.21)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+project(AutoDeco VERSION 1.0.0)
+
+file(GLOB SOURCES src/*.cpp)
+add_library(${PROJECT_NAME} SHARED ${SOURCES})
+
+if (NOT DEFINED ENV{GEODE_SDK})
+	message(FATAL_ERROR "Set environment variable GEODE_SDK ke folder Geode SDK")
+endif()
+
+add_subdirectory($ENV{GEODE_SDK} ${CMAKE_CURRENT_BINARY_DIR}/geode)
+setup_geode_mod(${PROJECT_NAME})
