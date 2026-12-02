@@ -135,25 +135,54 @@ static int applyDeco(Target target, std::string const& themeName) {
 	return count;
 }
 
-class DecoPopup : public Popup<> {
+// Popup buatan sendiri (tidak memakai geode::Popup supaya aman di v6)
+class DecoPopup : public CCLayerColor {
 protected:
 	int m_step = 0;
 	Target m_target = Target::Block;
 	std::string m_cat, m_theme;
 	CCMenu* m_menu = nullptr;
 	CCLabelBMFont* m_info = nullptr;
+	CCSize m_boxSize = CCSize{340.f, 230.f};
 
-	bool setup() override {
-		this->setTitle("Auto Deco");
-		m_menu = CCMenu::create();
-		m_menu->setPosition(m_size / 2);
-		m_mainLayer->addChild(m_menu);
+	bool init() {
+		if (!CCLayerColor::initWithColor(ccColor4B{0, 0, 0, 120})) return false;
+
+		this->setTouchMode(kCCTouchesOneByOne);
+		this->setTouchPriority(-500);
+		this->setTouchEnabled(true);
+
+		auto win = CCDirector::get()->getWinSize();
+		CCPoint center = CCPoint{win.width / 2, win.height / 2};
+
+		auto bg = CCScale9Sprite::create("GJ_square01.png");
+		bg->setContentSize(m_boxSize);
+		bg->setPosition(center);
+		this->addChild(bg);
+
+		auto title = CCLabelBMFont::create("Auto Deco", "goldFont.fnt");
+		title->setPosition(center + CCPoint{0.f, m_boxSize.height / 2 - 22.f});
+		this->addChild(title);
+
 		m_info = CCLabelBMFont::create("", "bigFont.fnt");
 		m_info->setScale(0.45f);
-		m_info->setPosition({m_size.width / 2, m_size.height - 42});
-		m_mainLayer->addChild(m_info);
+		m_info->setPosition(center + CCPoint{0.f, 68.f});
+		this->addChild(m_info);
+
+		m_menu = CCMenu::create();
+		m_menu->setPosition(center);
+		this->addChild(m_menu);
+
 		this->render();
 		return true;
+	}
+
+	bool ccTouchBegan(CCTouch*, CCEvent*) override { return true; }
+
+	void close() {
+		this->retain();
+		this->removeFromParent();
+		this->autorelease();
 	}
 
 	void addBtn(std::string const& text, CCPoint pos, std::function<void()> cb, float scale = 0.55f) {
@@ -168,7 +197,7 @@ protected:
 		int cols = 3;
 		for (size_t i = 0; i < items.size(); i++) {
 			int r = i / cols, c = i % cols;
-			addBtn(items[i].first, {(c - 1) * 100.f, 40.f - r * 38.f}, items[i].second);
+			addBtn(items[i].first, CCPoint{(c - 1) * 100.f, 35.f - r * 38.f}, items[i].second);
 		}
 	}
 
@@ -199,30 +228,36 @@ protected:
 			}
 		} else {
 			m_info->setString((m_cat + " / " + m_theme).c_str());
-			addBtn("Apply", {0.f, 20.f}, [this] {
+			addBtn("Apply", CCPoint{0.f, 20.f}, [this] {
 				int n = applyDeco(m_target, m_theme);
 				FLAlertLayer::create("Auto Deco",
 					n ? fmt::format("{} objek di-deco. Atur warna channel {} di menu Color.", n, 101 + themeIndex(m_theme))
-					  : "Tidak ada objek yang cocok. Pilih blocknya dulu!",
+					  : std::string("Tidak ada objek yang cocok. Pilih blocknya dulu!"),
 					"OK")->show();
-				this->onClose(nullptr);
+				this->close();
 			}, 0.8f);
 		}
 		grid(items);
 
 		if (m_step > 0)
-			addBtn("Back", {0.f, -85.f}, [this] { m_step--; render(); }, 0.5f);
+			addBtn("Back", CCPoint{-60.f, -85.f}, [this] { m_step--; render(); }, 0.5f);
+		addBtn("Tutup", CCPoint{m_step > 0 ? 60.f : 0.f, -85.f}, [this] { this->close(); }, 0.5f);
 	}
 
 public:
 	static DecoPopup* create() {
 		auto ret = new DecoPopup();
-		if (ret->initAnchored(340.f, 230.f)) {
+		if (ret->init()) {
 			ret->autorelease();
 			return ret;
 		}
-		CC_SAFE_DELETE(ret);
+		delete ret;
 		return nullptr;
+	}
+
+	void show() {
+		auto scene = CCDirector::get()->getRunningScene();
+		if (scene) scene->addChild(this, 10000);
 	}
 };
 
@@ -237,7 +272,9 @@ class $modify(DecoEditorUI, EditorUI) {
 
 		auto btn = CCMenuItemExt::createSpriteExtra(
 			ButtonSprite::create("Deco"),
-			[](CCMenuItemSpriteExtra*) { DecoPopup::create()->show(); }
+			[](CCMenuItemSpriteExtra*) {
+				if (auto p = DecoPopup::create()) p->show();
+			}
 		);
 		menu->addChild(btn);
 		this->addChild(menu, 100);
